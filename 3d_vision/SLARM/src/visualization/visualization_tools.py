@@ -15,7 +15,6 @@ from typing import Optional, Union, Callable, Any
 from dataclasses import dataclass
 
 import einops
-import matplotlib.cm as cm
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
@@ -28,7 +27,7 @@ if os.environ.get('FEAT_DIST'):
 DEFAULT_TRANSITIONS = (15, 6, 4, 11, 13, 6)
 
 logger = logging.getLogger("PerceptualModel")
-turbo_cmap = cm.get_cmap("turbo")
+turbo_cmap = plt.get_cmap("turbo")
 
 
 def depth_visualizer(frame, opacity):
@@ -124,7 +123,7 @@ def visualize_depth(x, acc=None, lo=None, hi=None, depth_curve_fn=lambda x: -np.
     """Visualizes depth maps."""
     value = x
     weight = acc
-    colormap = cm.get_cmap("turbo")
+    colormap = plt.get_cmap("turbo")
     percentile = 99.0
     curve_fn = depth_curve_fn
     matte_background = False

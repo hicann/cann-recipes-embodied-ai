@@ -3076,57 +3076,10 @@ Usage: "
 3d_vision/gaussian_splatting/rasterization/runner.py,
 3d_vision/gaussian_splatting/rasterization/utils.py,
 3d_vision/gaussian_splatting/train.py,
-3d_vision/gaussian_splatting/train_all.sh,
-ops/ascendc/tests/test_projection_3dgs_bwd.py,
-ops/ascendc/tests/test_projection_3dgs_forward.py,
-ops/ascendc/tests/test_spherical_harmonics.py
+3d_vision/gaussian_splatting/train_all.sh
 "
 Copyright Notice:
 Copyright (c) 2024-2025 the Regents of the University of California, Nerfstudio Team and contributors. All rights reserved.
-License: Apache License V2.0
-Full License Text: Please see above.
-
-
-Software: DrivingSDK 1.0.0
-Official Repository: https://gitcode.com/Ascend/DrivingSDK
-Usage: "
-ops/ascendc/CMakeLists.txt,
-ops/ascendc/CMakePresets.json,
-ops/ascendc/setup.py,
-ops/ascendc/pyproject.toml,
-ops/ascendc/cmake/config.cmake,
-ops/ascendc/cmake/func.cmake,
-ops/ascendc/cmake/intf.cmake,
-ops/ascendc/cmake/makeself.cmake,
-ops/ascendc/kernels/CMakeLists.txt,
-ops/ascendc/cmake/util/__init__.py,
-ops/ascendc/cmake/util/ascendc_bin_param_build.py,
-ops/ascendc/cmake/util/ascendc_impl_build.py,
-ops/ascendc/cmake/util/ascendc_ops_config.py,
-ops/ascendc/cmake/util/ascendc_replay_build.py,
-ops/ascendc/cmake/util/code_channel_infer.py,
-ops/ascendc/cmake/util/const_var.py,
-ops/ascendc/cmake/util/insert_op_info.py,
-ops/ascendc/cmake/util/insert_simplified_keys.py,
-ops/ascendc/cmake/util/kernel_entry.py,
-ops/ascendc/cmake/util/opdesc_parser.py,
-ops/ascendc/cmake/util/parse_ini_to_json.py,
-ops/ascendc/cmake/util/preset_parse.py,
-ops/ascendc/cmake/util/replay_codegen.py,
-ops/ascendc/cmake/util/tiling_data_def_build.py,
-ops/ascendc/scripts/build_kernel.sh,
-ops/ascendc/scripts/install_kernel.sh,
-ops/ascendc/scripts/retry.sh,
-ops/ascendc/cmake/util/gen_impl_and_mrege_json.sh,
-ops/ascendc/cmake/util/gen_version_info.sh,
-ops/ascendc/cmake/util/merge_aicpu_info_json.sh,
-ops/ascendc/cmake/util/gen_ops_filter.sh,
-ops/ascendc/cmake/util/batch_replay_impl.temp,
-ops/ascendc/cmake/util/kernel_impl.temp,
-ops/ascendc/cmake/util/replay_impl.temp
-"
-Copyright Notice:
-Copyright (c) Huawei Technologies Co., Ltd. All rights reserved.
 License: Apache License V2.0
 Full License Text: Please see above.
 

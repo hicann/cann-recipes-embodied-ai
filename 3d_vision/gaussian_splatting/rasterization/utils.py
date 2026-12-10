@@ -145,7 +145,9 @@ def create_splats_with_optimizers(
         ("means", torch.nn.Parameter(points), 1.6e-4 * scene_scale),
         ("scales", torch.nn.Parameter(scales), 5e-3),
         ("quats", torch.nn.Parameter(quats), 1e-3),
-        ("opacities", torch.nn.Parameter(opacities), 5e-2),
+        # Align with cann/gauss-splat (examples/rasterization/utils.py) platform-agnostic default 1e-2
+        # to prevent opacity saturation floaters without densification/pruning
+        ("opacities", torch.nn.Parameter(opacities), 1e-2),
     ]
 
     if feature_dim is None:

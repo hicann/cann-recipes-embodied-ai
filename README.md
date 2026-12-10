@@ -159,9 +159,9 @@ flowchart TB
 |**VGGT** | | | | |
 |[在线推理](3d_vision/vggt/README.md)|Atlas A2/A3 | 在线推理 | 三维重建模型，支持图像生成对应的三维重建场景。| **~1.12s** (25张图片输入)|
 | **3DGS** | | | | |
-| [训练与推理](3d_vision/gaussian_splatting/README.md) | Atlas A2 | 训练/推理 | 基于gsplat开源加速库，针对NPU实现Alpha-blending、视锥剔除、负载均衡、Precise Intersection等融合算子优化。 | - |
+| [训练与推理](3d_vision/gaussian_splatting/README.md) | Atlas A2 / Ascend 950DT | 训练/推理 | 基于独立开源算子库 [gauss-splat](https://gitcode.com/cann/gauss-splat)，针对NPU实现Alpha-blending、视锥剔除、负载均衡、Precise Intersection等融合算子优化。 | - |
 | **SLARM** | | | | |
-| [推理](3d_vision/SLARM/README.md) | Atlas A3 | 推理 | CVPR 2026前馈式动态场景重建模型，从稀疏多视角序列联合学习3D高斯与场景流，支持高斯泼溅渲染、语义分割与流式因果推理。 | - |
+| [推理](3d_vision/SLARM/README.md) | Atlas A3 / Ascend 950DT | 推理 | CVPR 2026前馈式动态场景重建模型，从稀疏多视角序列联合学习3D高斯与场景流，支持高斯泼溅渲染、语义分割与流式因果推理。 | - |
 | **AnchorSplat** | | | | |
 | [训练与评测](3d_vision/anchorsplat/README.md) | Ascend NPU | 训练/评测 | 基于三维几何先验构建稀疏锚点并解码锚点对齐高斯，上游源码按固定 commit 拉取。 | - |
 
@@ -277,10 +277,8 @@ flowchart TB
 │   ├─gaussian_splatting                        # 3D Gaussian Splatting训推优化样例
 │   ├─SLARM                                     # SLARM前馈式动态场景重建模型推理样例
 │   └─anchorsplat                               # AnchorSplat前馈式3DGS训练与评测样例
-├─module                                        # 公共模块目录
-│   └─dit_cache                                 # DiT缓存加速模块
-└─ops                                            # 自定义融合算子目录
-    └─ascendc                                   # 昇腾平台3DGS融合算子
+└─module                                        # 公共模块目录
+    └─dit_cache                                 # DiT缓存加速模块
 ```
 
 ## 📝 相关信息

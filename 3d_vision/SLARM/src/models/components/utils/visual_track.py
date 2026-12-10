@@ -22,7 +22,7 @@ def color_from_xy(x, y, W, H, cmap_name="hsv"):
 
     You can customize step 2, e.g., c = (x + y)/2, or some function of (x, y).
     """
-    import matplotlib.cm
+    import matplotlib.pyplot
     import matplotlib.colors
 
     x_norm = x / max(W - 1, 1)
@@ -30,7 +30,7 @@ def color_from_xy(x, y, W, H, cmap_name="hsv"):
     # Simple combination:
     c = (x_norm + y_norm) / 2.0
 
-    cmap = matplotlib.cm.get_cmap(cmap_name)
+    cmap = matplotlib.pyplot.get_cmap(cmap_name)
     # cmap(c) -> (r,g,b,a) in [0,1]
     rgba = cmap(c)
     r, g, b = rgba[0], rgba[1], rgba[2]

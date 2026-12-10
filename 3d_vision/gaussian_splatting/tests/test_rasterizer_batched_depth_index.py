@@ -16,7 +16,7 @@ def _load_rasterizer():
         "rasterization",
         "rasterization.utils",
         "rasterization.config",
-        "meta_gauss_render",
+        "gauss_splat",
     )
     original_modules = {name: sys.modules.get(name) for name in mock_names}
     try:
@@ -38,17 +38,23 @@ def _load_rasterizer():
         config.Config = type("Config", (), {})
         sys.modules["rasterization.config"] = config
 
-        meta_gauss_render = types.ModuleType("meta_gauss_render")
+        gauss_splat = types.ModuleType("gauss_splat")
+
+        class MockGaussSplatRasterizer:
+            def __init__(self):
+                self.rast_ctx = object()
+
+        gauss_splat.Rasterizer = MockGaussSplatRasterizer
         for name in (
             "spherical_harmonics",
             "projection_three_dims_gaussian_fused",
             "flash_gaussian_build_mask",
             "gaussian_sort",
             "calc_render",
-            "get_render_schedule",
+            "get_render_schedule_cpp",
         ):
-            setattr(meta_gauss_render, name, lambda *args, **kwargs: None)
-        sys.modules["meta_gauss_render"] = meta_gauss_render
+            setattr(gauss_splat, name, lambda *args, **kwargs: None)
+        sys.modules["gauss_splat"] = gauss_splat
 
         source = (
             Path(__file__).resolve().parents[1]
@@ -80,6 +86,10 @@ class BatchedDepthIndexTest(unittest.TestCase):
         depths = self._render_input(camera_count=2, camera_index=1)
         self.assertEqual(tuple(depths.shape), (1, 3))
         self.assertTrue(torch.equal(depths, torch.tensor([[3.0, 4.0, 5.0]])))
+
+    def test_rasterizer_initializes_rast_ctx(self):
+        rasterizer = Rasterizer(object())
+        self.assertIsNotNone(rasterizer.rast_ctx)
 
     def _render_input(self, camera_count, camera_index):
         gaussian_count = 3

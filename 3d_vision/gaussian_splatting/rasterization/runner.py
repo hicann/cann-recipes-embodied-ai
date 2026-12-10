@@ -36,8 +36,9 @@ import tqdm
 import yaml
 
 from datasets.colmap import Dataset, Parser
-from rasterization.utils import SSIM, set_random_seed, create_splats_with_optimizers
+from rasterization.utils import set_random_seed, create_splats_with_optimizers
 from gsplat.utils import save_ply
+from gauss_splat import fused_ssim
 from rasterization.config import Config
 from rasterization.rasterizer import Rasterizer
 
@@ -182,7 +183,7 @@ class Runner:
             # sh schedule
             sh_degree_to_use = min(step // cfg.sh_degree_interval, cfg.sh_degree)
 
-            # metagauss render，不支持background color
+            # gauss_splat render，不支持background color
             renders, render_depth, info = self.raserizer.ascend_rasterize_splats(
                 cam=(camtoworlds, Ks, render_mode),
                 size=(width, height),
@@ -197,8 +198,13 @@ class Runner:
 
             # loss
             l1loss = F.l1_loss(colors, pixels)
-            ssimloss = 1.0 - SSIM.ssim(
-                colors.permute(0, 3, 1, 2), pixels.permute(0, 3, 1, 2)
+            # Align with cann/gauss-splat: use the cross-platform fused_ssim operator
+            # (window_size=11) instead of PyTorch conv2d SSIM, avoiding variance
+            # cancellation floaters on Ascend 950DT while accelerating training on all NPUs.
+            ssimloss = 1.0 - fused_ssim(
+                colors.permute(0, 3, 1, 2),
+                pixels.permute(0, 3, 1, 2),
+                window_size=11,
             )
             loss = l1loss * (1.0 - cfg.ssim_lambda) + ssimloss * cfg.ssim_lambda
             if cfg.depth_loss:
@@ -250,7 +256,7 @@ class Runner:
                 )
 
             if world_rank == 0 and cfg.tb_every > 0 and step % cfg.tb_every == 0:
-                mem = torch.cuda.max_memory_allocated() / 1024**3
+                mem = torch.npu.max_memory_allocated() / 1024**3
                 self.writer.add_scalar("train/loss", loss.item(), step)
                 self.writer.add_scalar("train/l1loss", l1loss.item(), step)
                 self.writer.add_scalar("train/ssimloss", ssimloss.item(), step)
@@ -262,7 +268,7 @@ class Runner:
 
             # save checkpoint before updating the model
             if step in [i - 1 for i in cfg.save_steps] or step == max_steps - 1:
-                mem = torch.cuda.max_memory_allocated() / 1024**3
+                mem = torch.npu.max_memory_allocated() / 1024**3
                 stats = {
                     "mem": mem,
                     "ellipse_time": time.time() - global_tic,

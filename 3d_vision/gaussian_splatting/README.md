@@ -7,42 +7,80 @@
 - Gaussian负载均衡优化；
 - Precise Intersection融合算子优化。
 ## 执行样例
-本样例支持昇腾Atlas A2环境的单卡训练和推理。
-### CANN环境准备
-1. 本样例的执行依赖CANN开发套件包（cann-toolkit）与CANN二进制算子包（cann-kernels），目前使用CANN软件版本为CANN 8.2.RC1。 请从[CANN软件包下载地址](https://www.hiascend.com/developer/download/community/result?module=cann&cann=8.2.RC1)下载`Ascend-cann-toolkit_${version}_linux-${arch}.run`与`Ascend-cann-kernels-${chip_type}_${version}_linux-${arch}.run`软件包，并参考[CANN安装文档](https://www.hiascend.com/document/detail/zh/canncommercial/82RC1/softwareinst/instg/instg_quick.html?Mode=PmIns&InstallType=local&OS=Ubuntu&Software=cannToolKit)进行安装。
+本样例支持昇腾 Atlas A2 与 Ascend 950DT（Atlas A5）环境的单卡训练和推理。
+### 环境准备
 
-2. 本样例依赖的**torch与torch_npu版本分别为2.1.0和2.1.0.post12**，请从[Ascend Extension for PyTorch插件](https://www.hiascend.com/document/detail/zh/Pytorch/700/configandinstg/instg/insg_0004.html)下载并安装torch与torch_npu安装包。
-```
-conda create -n 3dgs python=3.8
+| 项目 | 要求 |
+| :--- | :--- |
+| 硬件 | Atlas A2训练推理系列产品 / Ascend 950DT |
+| CANN版本 | 9.2.0（`gauss-splat` 要求 9.1.0 及以上，本样例指定 9.2.0） |
+| Python | 实测 3.12，其他版本需与 gauss-splat、PyTorch 和 torch_npu 配套 |
+| PyTorch | 配套 CANN 版本，>= 2.12.0（推荐 2.13.0） |
+| torch_npu | 配套 torch 版本，>= 2.12.0（推荐 2.13.0） |
+
+> **说明**：Python、PyTorch 与 torch_npu 需使用配套版本。请参考 [Ascend/pytorch 版本配套关系](https://gitcode.com/Ascend/pytorch)，并从 [Ascend Extension for PyTorch 下载页](https://www.hiascend.com/developer/software/ai-frameworks/pytorch/download)获取对应插件。
+
+#### Atlas A2 环境
+1. 安装 CANN 9.2.0。Linux aarch64 环境请下载 [Toolkit 开发套件](https://ascend-repo.obs.cn-east-2.myhuaweicloud.com/CANN/CANN%209.2.0/Ascend-cann-toolkit_9.2.0_linux-aarch64.run) 和 [910b 算子包](https://ascend-repo.obs.cn-east-2.myhuaweicloud.com/CANN/CANN%209.2.0/Ascend-cann-910b-ops_9.2.0_linux-aarch64.run)，并参考 [CANN 安装指南](https://www.hiascend.com/cann/download)完成安装。
+2. 创建 Python 3.12 环境并安装统一版本的 PyTorch 与 torch_npu（ARM 环境下请显式指定 `+cpu` 与 PyTorch CPU 源安装 `torch` 和配套 `torchvision`，避免误拉 PyPI 默认 CUDA 包导致与 `torch_npu` 冲突）：
+```bash
+conda create -n 3dgs python=3.12 -y
 conda activate 3dgs
-```
-### 自定义npu算子编译安装
-本项目需要将自定义npu算子编译安装至conda环境中。
-1. 推荐使用gcc 10.2版本编译，如需安装依赖，执行以下指令：
-```
-pip install numpy==1.23 decorator sympy scipy attrs cloudpickle psutil synr==0.5.0 tornado cmake pyyaml expecttest protobuf
-```
-2. 克隆原始仓:
-```
-git clone https://gitcode.com/cann/cann-recipes-embodied-ai.git
-```
-3. 编译自定义npu算子:
-```
-cd ops/ascendc
-bash build.sh --python=3.8
-```
-参数`--python`指定编译使用的python版本，支持3.8及以上版本。编译成功后会在`ops/ascendc`目录下生成`build`, `meta_gauss_render.egg-info`, `dist`文件夹，生成的whl包在`dist`目录下。
 
-4. 安装npu算子
+pip install torch==2.13.0+cpu torchvision==0.28.0+cpu --index-url https://download.pytorch.org/whl/cpu
+pip install torch-npu==2.13.0
+```
+3. 加载 CANN 环境变量（以下以 `/usr/local/Ascend` 为安装目录）：
+```bash
+source /usr/local/Ascend/cann-9.2.0/set_env.sh
+```
+4. 编译安装渲染算子包 `gauss_splat`（来自 [cann/gauss-splat](https://gitcode.com/cann/gauss-splat) 仓库 `release_cann9.2.0` 分支；需 `cmake >= 3.19.0`）。`--python` 指定当前环境的 Python 版本（支持 3.12、3.13、3.14）。编译生成的 wheel 位于 `dist/`。安装后退出算子源码目录，再运行样例。
+```bash
+pip install "numpy>=1.26.0,<2.0.0" decorator sympy scipy attrs cloudpickle psutil synr==0.5.0 tornado cmake pyyaml expecttest protobuf pytest
+git clone -b release_cann9.2.0 https://gitcode.com/cann/gauss-splat.git
+cd gauss-splat
+bash build.sh --python=3.12
+pip install dist/*.whl --force-reinstall --no-deps
+cd ..
+```
 
-在`ops/ascendc`路径下执行：
+#### Ascend 950DT 环境
+1. 安装 CANN 9.2.0。Linux aarch64 环境请下载 [Toolkit 开发套件](https://ascend-repo.obs.cn-east-2.myhuaweicloud.com/CANN/CANN%209.2.0/Ascend-cann-toolkit_9.2.0_linux-aarch64.run) 和 [950 算子包](https://ascend-repo.obs.cn-east-2.myhuaweicloud.com/CANN/CANN%209.2.0/Ascend-cann-950-ops_9.2.0_linux-aarch64.run)，并参考 [CANN 安装指南](https://www.hiascend.com/cann/download)完成安装。
+2. 创建 Python 3.12 环境并安装统一版本的 PyTorch 与 torch_npu：
+```bash
+conda create -n 3dgs python=3.12 -y
+conda activate 3dgs
+
+pip install torch==2.13.0+cpu torchvision==0.28.0+cpu --index-url https://download.pytorch.org/whl/cpu
+pip install torch-npu==2.13.0
 ```
-pip install dist/*.whl --force-reinstall
+3. 加载 CANN 环境变量（以下以 `/usr/local/Ascend` 为安装目录）：
+```bash
+source /usr/local/Ascend/cann-9.2.0/set_env.sh
 ```
+
+   若导入 `torch_npu` 时提示找不到 `liburma.so.0`，请确认已安装提供该动态库的运行时软件包，并检查动态库搜索路径。
+
+4. 编译安装渲染算子包 `gauss_splat`（来自 [cann/gauss-splat](https://gitcode.com/cann/gauss-splat) 仓库 `release_cann9.2.0` 分支；需 `cmake >= 3.19.0`）。`--python` 指定当前环境的 Python 版本（支持 3.12、3.13、3.14），**Ascend 950DT 编译时必须加 `--a5`**。编译生成的 wheel 位于 `dist/`。安装后退出算子源码目录，再运行样例。
+```bash
+pip install "numpy>=1.26.0,<2.0.0" decorator sympy scipy attrs cloudpickle psutil synr==0.5.0 tornado cmake pyyaml expecttest protobuf pytest
+git clone -b release_cann9.2.0 https://gitcode.com/cann/gauss-splat.git
+cd gauss-splat
+bash build.sh --python=3.12 --a5
+pip install dist/*.whl --force-reinstall --no-deps
+cd ..
+```
+
 ### python外部依赖安装
-```
-cd ../../3d_vision/gaussian_splatting
+克隆本仓库后进入样例目录安装依赖（默认环境中已安装 `torch`、`torch_npu` 与配套 `torchvision`；国内环境可附加 `-i https://mirrors.huaweicloud.com/repository/pypi/simple` 加速）：
+```bash
+git clone https://gitcode.com/cann/cann-recipes-embodied-ai.git
+cd cann-recipes-embodied-ai/3d_vision/gaussian_splatting
 pip install -r requirements.txt
+
+# 若处于受限网络环境无法直连 GitHub，可先手动下载 pycolmap 固定 commit 源码包离线安装，再安装其余依赖：
+# pip install --no-deps --no-build-isolation /path/to/pycolmap-COMMIT_ID.tar.gz
+# pip install -r <(grep -v "pycolmap" requirements.txt)
 ```
 ### 数据集准备
 
@@ -51,11 +89,10 @@ pip install -r requirements.txt
 python datasets/download_dataset.py
 ```
 数据集会被下载并解压到`3d_vision/gaussian_splatting/data/360_v2`路径下。
+
 ### 快速启动
-本样例准备了单卡环境下的训练和推理脚本。执行脚本前，参考[Ascend社区](https://www.hiascend.com/document/detail/zh/canncommercial/82RC1/softwareinst/instg/instg_0008.html?Mode=PmIns&InstallType=local&OS=Ubuntu&Software=cannToolKit)中的CANN安装软件教程配置环境变量：
-```
-source /usr/local/Ascend/ascend-toolkit/set_env.sh
-```
+本样例准备了单卡环境下的训练和推理脚本。请先按对应设备环境的第 3 步加载 CANN 环境变量。
+
 **运行训练脚本：**
 ```
 ASCEND_RT_VISIBLE_DEVICES=1 python train.py
@@ -70,7 +107,7 @@ python train.py --data_dir data/360_v2/bonsai --result_dir results/bonsai
 ```
 python train.py --data_dir data/360_v2/bonsai --result_dir results/bonsai --ckpt path_to_ckpt.pt
 ```
-推理命令传入`--ckpt`参数指定训练保存的模型，如`results/bonsai/ckpts/ckpt_29999_rank0.pt`，对输入数据集进行渲染与评估。数据集与评估模型的场景类别需要保持一致，推理和评估结果保存在`result_dir`目录下。
+推理命令传入`--ckpt`参数指定训练保存的模型，如`results/bonsai/ckpts/ckpt_29999_rank0.pt`，对输入数据集进行渲染与评估。数据集与评估模型的场景类别需要保持一致，推理和评估结果保存在`result_dir`目录下。如需保留训练时的评估结果，可用 `--result_dir` 指定其他输出目录。
 
 **训练所有场景数据集：**
 
@@ -78,6 +115,14 @@ python train.py --data_dir data/360_v2/bonsai --result_dir results/bonsai --ckpt
 ```
 bash train_all.sh
 ```
+
+### 参考评测结果
+在 Mip-NeRF 360 数据集的 `garden` 场景训练 30,000 步后，加载 checkpoint，在 24 个留出视角上评测。
+
+| 平台 | PSNR（dB） | SSIM | LPIPS |
+| :--- | ---: | ---: | ---: |
+| **Atlas A2** | 25.0456 | 0.7116 | 0.3017 |
+| **Ascend 950DT** | 25.0492 | 0.7043 | 0.3002 |
 
 ## 目录结构介绍
 ```

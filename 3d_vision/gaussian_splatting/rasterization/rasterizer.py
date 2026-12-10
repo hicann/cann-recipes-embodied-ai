@@ -29,13 +29,14 @@ from torch import Tensor
 import acl
 from rasterization.utils import validate_inputs
 from rasterization.config import Config
-from meta_gauss_render import (
+from gauss_splat import (
+    Rasterizer as GsplatRasterizer,
     spherical_harmonics,
     projection_three_dims_gaussian_fused,
     flash_gaussian_build_mask,
     gaussian_sort,
     calc_render,
-    get_render_schedule,
+    get_render_schedule_cpp,
 )
 
 
@@ -49,6 +50,7 @@ class Rasterizer:
         self.tile_grid = None
         self.tilenum_height = None
         self.tilenum_width = None
+        self.rast_ctx = GsplatRasterizer().rast_ctx
 
     def tile2image(self, rendered_image, height, width, channel_dim=3):
         ts = self.tile_size
@@ -151,7 +153,9 @@ class Rasterizer:
         colors = (colors + 0.5).clip(min=0.0)
 
         # ascend gauss projection
-        means2d, depths, conics, opacities, radius, covars2d, colors, cnt = projection_three_dims_gaussian_fused(
+        vi = torch.ones((B, C, N), dtype=torch.float32, device=means.device)
+        sigma = torch.tensor([1.0], dtype=torch.float32, device=means.device)
+        means2d, depths, conics, opacities, radius, covars2d, colors, cnt, _, _ = projection_three_dims_gaussian_fused(
             means.reshape(B, N, 3),
             colors,
             None,
@@ -160,10 +164,13 @@ class Rasterizer:
             opacities.reshape(B, N),
             viewmats.reshape(B, C, 4, 4).contiguous(),
             Ks.reshape(B, C, 3, 3),
+            vi,
+            sigma,
+            self.rast_ctx,
             width,
             height,
             0.3,
-            0.2
+            0.2,
         )
         camera_ids, gaussian_ids = None, None
 
@@ -172,11 +179,11 @@ class Rasterizer:
             tile_sums, tile_offsets, tile_depths, tile_gauss_ids = (
                 flash_gaussian_build_mask(
                     means2d,
-                    opacities[None, :],
+                    opacities.unsqueeze(2),
                     conics,
                     covars2d,
-                    depths,
-                    cnt[None, :],
+                    depths.unsqueeze(2),
+                    cnt.unsqueeze(2),
                     self.tile_grid.float(),
                     width,
                     height,
@@ -190,13 +197,13 @@ class Rasterizer:
             tile_sums_cpu = tile_sums_3d.cpu().to(torch.int64)
 
             vector_num = acl.get_device_capability(0, 1)[0]
-            lb_sched_tensor_cpu = get_render_schedule(tile_sums_cpu, vector_num)
+            lb_sched_tensor_cpu = get_render_schedule_cpp(tile_sums_cpu, vector_num)
             lb_sched_tensor = lb_sched_tensor_cpu.npu()
             max_tile_gauss = torch.amax(tile_sums).item()
 
             sorted_gs_ids = gaussian_sort(
                 lb_sched_tensor,
-                tile_sums,
+                tile_sums_3d.to(torch.int32),
                 tile_depths,
                 tile_gauss_ids,
                 sorted_offset,
@@ -239,6 +246,9 @@ class Rasterizer:
                 cf_render_colors = self.tile2image(
                     cf_render_colors.permute(1, 2, 0), height, width
                 )
+                # Ascend 950DT (A5) SIMT backend returns cf_render_depths as [T, P].
+                if cf_render_depths.dim() == 2:
+                    cf_render_depths = cf_render_depths.unsqueeze(0)
                 cf_render_depths = self.tile2image(
                     cf_render_depths.permute(1, 2, 0), height, width
                 )

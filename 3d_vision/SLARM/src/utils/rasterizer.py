@@ -13,14 +13,14 @@ import torch
 from torch import Tensor
 
 import acl
-from meta_gauss_render import (
+from gauss_splat import (
+    Rasterizer as GsplatRasterizer,
     spherical_harmonics,
-    flash_gaussian_build_mask,
-    gaussian_sort, calc_render,
-    get_render_schedule
-)
-from src.utils.projection_three_dims_gaussian_fused import (
     projection_three_dims_gaussian_fused,
+    flash_gaussian_build_mask,
+    gaussian_sort,
+    calc_render,
+    get_render_schedule_cpp,
 )
 from src.utils.render_types import GaussianData, CameraParams, RenderConfig, ProjectionResult, SortData
 
@@ -73,6 +73,7 @@ class Rasterizer:
         self.padded_height = None
         self.tile_grid = None
         self.pix_coord = None
+        self.rast_ctx = GsplatRasterizer().rast_ctx
 
     def tile2image(self, rendered_image, height, width):
         tile_rows = math.ceil(self.padded_height / self.tile_size)
@@ -140,8 +141,8 @@ class Rasterizer:
                           tile_size: int) -> SortData:
         with torch.no_grad():
             tile_sums, tile_offsets, tile_depths, tile_gauss_ids = flash_gaussian_build_mask(
-                proj.means2d, proj.opacities[None, :], proj.conics, proj.covars2d,
-                proj.depths, proj.cnt[None, :],
+                proj.means2d, proj.opacities.unsqueeze(2), proj.conics, proj.covars2d,
+                proj.depths.unsqueeze(2), proj.cnt.unsqueeze(2),
                 self.tile_grid.float(), config.width, config.height, tile_size,
             )
             sorted_cnts = tile_offsets.squeeze(-1)[:, :, -1]
@@ -153,14 +154,14 @@ class Rasterizer:
             tile_num = tile_sums_cpu.shape[-1]
 
             sort_bins = min(vector_num, tile_num)
-            sort_sched_tensor_cpu = get_render_schedule(tile_sums_cpu, sort_bins)
+            sort_sched_tensor_cpu = get_render_schedule_cpp(tile_sums_cpu, sort_bins)
             sort_sched_tensor = sort_sched_tensor_cpu.npu()
-            render_sched_tensor_cpu = get_render_schedule(tile_sums_cpu, vector_num)
+            render_sched_tensor_cpu = get_render_schedule_cpp(tile_sums_cpu, vector_num)
             render_sched_tensor = render_sched_tensor_cpu.npu()
             max_tile_gauss = torch.amax(tile_sums).item()
 
             sorted_gs_ids = gaussian_sort(
-                sort_sched_tensor, tile_sums, tile_depths, tile_gauss_ids,
+                sort_sched_tensor, tile_sums_3d.to(torch.int32), tile_depths, tile_gauss_ids,
                 sorted_offset, max_tile_gauss,
             )
         return SortData(sorted_gs_ids, sorted_offset, render_sched_tensor)
@@ -207,6 +208,9 @@ class Rasterizer:
 
         cf_render_colors = self.tile2image(cf_render_colors.permute(1, 2, 0),
                                            config.height, config.width)
+        # Ascend 950DT (A5) SIMT backend returns cf_render_depths as [T, P].
+        if cf_render_depths.dim() == 2:
+            cf_render_depths = cf_render_depths.unsqueeze(0)
         cf_render_depths = self.tile2image(cf_render_depths.permute(1, 2, 0),
                                            config.height, config.width)
         cf_render_alphas = self.tile2image(cf_render_alphas.permute(1, 2, 0),
@@ -230,7 +234,11 @@ class Rasterizer:
         colors = _compute_sh_colors(gaussians, camera, config,
                                     num_gaussians, num_cameras, batch_size)
 
-        means2d, depths, conics, opacities, radius, covars2d, colors, cnt = \
+        vi = torch.ones((batch_size, num_cameras, num_gaussians), dtype=torch.float32,
+                        device=gaussians.means.device)
+        sigma = torch.tensor([1.0], dtype=torch.float32, device=gaussians.means.device)
+        rast_ctx = None if torch.is_grad_enabled() else self.rast_ctx
+        means2d, depths, conics, opacities, radius, covars2d, colors, cnt, _, _ = \
             projection_three_dims_gaussian_fused(
                 gaussians.means.reshape(batch_size, num_gaussians, 3),
                 colors.contiguous(), None,
@@ -239,7 +247,8 @@ class Rasterizer:
                 gaussians.opacities.reshape(batch_size, num_gaussians),
                 camera.viewmats.reshape(batch_size, num_cameras, 4, 4).contiguous(),
                 camera.ks.reshape(batch_size, num_cameras, 3, 3),
-                config.width, config.height, 0.3, config.near_plane,
+                vi, sigma, rast_ctx, config.width, config.height, 0.3,
+                config.near_plane, config.far_plane,
             )
 
         proj_result = ProjectionResult(

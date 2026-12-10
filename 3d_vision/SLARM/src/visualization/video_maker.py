@@ -17,7 +17,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from einops import rearrange
-from matplotlib import cm
+import matplotlib.pyplot as plt
 
 from src.dataset.constants import MEAN, STD
 from src.dataset.data_utils import (
@@ -242,7 +242,7 @@ def _prepare_motion_segmentation_image(render_results, pred_dict, target_t, targ
     sorted_clusters = unique_clusters[sorted_indices]
     
     num_unique_clusters = len(unique_clusters)
-    cmap = cm.get_cmap("rainbow", num_unique_clusters)
+    cmap = plt.get_cmap("rainbow", num_unique_clusters)
     
     cluster_to_color_map = torch.tensor([cmap(i) for i in range(num_unique_clusters)])[
         :, :3
@@ -1557,7 +1557,7 @@ def _vis_compute_cluster_image(render_results, pred_dict, target_t, target_v, tg
     num_unique_clusters = len(sorted_clusters)
 
     # Create a new colormap based on the sorted unique clusters
-    cmap = cm.get_cmap("rainbow", num_unique_clusters)
+    cmap = plt.get_cmap("rainbow", num_unique_clusters)
 
     # Map sorted unique clusters to new colors
     cluster_to_color_map = torch.tensor([cmap(i) for i in range(num_unique_clusters)])[
