@@ -11,3 +11,4 @@
 **/anchorsplat_bak/**
 .pytest_cache/
 .ruff_cache/
+.oat_reports/
